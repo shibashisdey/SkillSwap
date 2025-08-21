@@ -1,0 +1,153 @@
+This file contains JSON prompts for various API endpoints to be used with Postman or similar tools.
+
+---
+
+### 1. Register User
+
+**Endpoint:** `POST http://localhost:8080/api/auth/register`
+**Description:** Registers a new user. Remember to verify email via the link sent to the email address before logging in.
+
+```json
+{
+    "name": "Test User",
+    "email": "testuser@example.com",
+    "password": "password123",
+    "bio": "Learning enthusiast",
+    "profilePhotoUrl": null
+}
+```
+
+---
+
+### 2. Login User
+
+**Endpoint:** `POST http://localhost:8080/api/auth/login`
+**Description:** Authenticates a user and returns access and refresh tokens. Use the `accessToken` in the `Authorization: Bearer <token>` header for subsequent authenticated requests.
+
+```json
+{
+    "email": "testuser@example.com",
+    "password": "password123"
+}
+```
+
+---
+
+### 3. Refresh Token
+
+**Endpoint:** `POST http://localhost:8080/api/auth/refresh-token`
+**Description:** Uses a refresh token to obtain a new access token. The old refresh token is invalidated, and a new one is issued.
+
+```json
+{
+    "refreshToken": "<PASTE_REFRESH_TOKEN_HERE>"
+}
+```
+
+---
+
+### 4. Logout User
+
+**Endpoint:** `POST http://localhost:8080/api/auth/logout`
+**Description:** Invalidates the current access token and revokes the associated refresh token. Requires the access token in the Authorization header.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+// No request body needed
+```
+
+---
+
+### 5. Submit Skill for Verification
+
+**Endpoint:** `POST http://localhost:8080/api/users/{userId}/skills/submit`
+**Description:** Allows a user to submit a new skill they want to teach. This skill will be unverified until an admin approves it. Replace `{userId}` with the actual user ID.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+{
+    "name": "Advanced Java Programming",
+    "creditCost": 500
+}
+```
+
+---
+
+### 6. Set Skill Credit Cost
+
+**Endpoint:** `PUT http://localhost:8080/api/users/{userId}/skills/{skillId}/creditCost?creditCost={newCreditCost}`
+**Description:** Allows a user to set the credit cost for their own offered skill. Replace `{userId}`, `{skillId}`, and `{newCreditCost}` with actual values.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+// No request body needed, creditCost is a query parameter
+```
+
+---
+
+### 7. Initiate Learning Session
+
+**Endpoint:** `POST http://localhost:8080/api/learn/{learnerId}/skill/{skillId}`
+**Description:** Initiates a learning session request. Credits are not transferred until dual confirmation. Replace `{learnerId}` and `{skillId}` with actual IDs.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+// No request body needed
+```
+
+---
+
+### 8. Submit Review
+
+**Endpoint:** `POST http://localhost:8080/api/reviews`
+**Description:** Submits a review for a user and skill after a learning session. Replace IDs with actual values.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+{
+    "reviewerId": <PASTE_REVIEWER_USER_ID_HERE>,
+    "reviewedUserId": <PASTE_REVIEWED_USER_ID_HERE>,
+    "reviewedSkillId": <PASTE_REVIEWED_SKILL_ID_HERE>,
+    "rating": 5,
+    "comment": "Excellent teacher, highly recommended!"
+}
+```
+
+---
+
+### 9. Initiate Credit Purchase
+
+**Endpoint:** `POST http://localhost:8080/api/payment/initiatePurchase`
+**Description:** Simulates initiating a credit purchase. In a real app, this would involve a payment gateway.
+
+**Headers:**
+`Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>`
+
+```json
+{
+    "userId": <PASTE_USER_ID_HERE>,
+    "creditsToPurchase": 500,
+    "amountPaid": 5.00,
+    "currency": "USD"
+}
+```
+
+---
+
+### Important Notes for Authenticated Endpoints:
+
+For any endpoint marked (Authenticated), you must include an `Authorization` header with a valid access token obtained from the login endpoint:
+
+`Authorization: Bearer <YOUR_ACCESS_TOKEN_HERE>`
+
+---

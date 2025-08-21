@@ -1,0 +1,578 @@
+# Skill Swap Platform - Setup and API Documentation
+
+This document provides instructions on setting up and running the Skill Swap Platform backend, along with detailed API documentation.
+
+## 1. Prerequisites
+
+*   **Java Development Kit (JDK) 21 or higher**: Ensure JDK 21 is installed and configured in your environment.
+*   **Maven**: Apache Maven is used for building the project. It's usually bundled as `mvnw` (Maven Wrapper) within the project, so a global Maven installation might not be strictly necessary.
+*   **PostgreSQL Database**: You need a running PostgreSQL server. Create a database named `skillswap`.
+    *   **Database Credentials**: Update the `src/main/resources/application.properties` file with your PostgreSQL username and password:
+        ```properties
+        spring.datasource.username=your_pg_username
+        spring.datasource.password=your_pg_password
+        ```
+*   **SMTP Server Credentials**: The application sends emails for user verification and notifications. Configure your SMTP server details in `src/main/resources/application.properties`:
+    ```properties
+    spring.mail.host=smtp.gmail.com
+    spring.mail.port=587
+    spring.mail.username=your_email@example.com
+    spring.mail.password=your_email_app_password
+    spring.mail.properties.mail.smtp.auth=true
+    spring.mail.properties.mail.smtp.starttls.enable=true
+    spring.mail.properties.mail.smtp.starttls.required=true
+    ```
+*   **JWT Secret Key**: This is crucial for security. Set a strong, base64-encoded secret key as an environment variable. It should be at least 32 bytes (256 bits) long.
+    *   **Example (Linux/macOS)**:
+        ```bash
+        export APPLICATION_SECURITY_JWT_SECRET_KEY=YOUR_VERY_STRONG_BASE64_ENCODED_SECRET_KEY_HERE
+        ```
+    *   **Example (Windows Command Prompt)**:
+        ```cmd
+        set APPLICATION_SECURITY_JWT_SECRET_KEY=YOUR_VERY_STRONG_BASE64_ENCODED_SECRET_KEY_HERE
+        ```
+*   **Razorpay API Keys**: For credit purchasing functionality, configure your Razorpay API keys in `src/main/resources/application.properties`:
+    ```properties
+    razorpay.key.id=YOUR_RAZORPAY_KEY_ID
+    razorpay.key.secret=YOUR_RAZORPAY_KEY_SECRET
+    ```
+*   **Platform Commission Percentage**: Define the commission percentage for the platform in `src/main/resources/application.properties`:
+    ```properties
+    platform.commission.percentage=10 # Example: 10% commission
+    ```
+
+## 2. How to Run the Application
+
+1.  **Navigate to the project root directory**:
+    ```bash
+    cd C:\Users\shibashis\Desktop\gemini\demo
+    ```
+
+2.  **Build the project**: This command compiles the code, runs tests, and packages the application into a JAR file.
+    ```bash
+    ./mvnw.cmd clean install
+    ```
+    (On Linux/macOS, use `./mvnw clean install`)
+
+3.  **Run the application**: This will start the Spring Boot application. It typically runs on `http://localhost:8080`.
+    ```bash
+    ./mvnw.cmd spring-boot:run
+    ```
+    (On Linux/macOS, use `./mvnw spring-boot:run`)
+
+## 3. API Documentation (Postman Collection Equivalent)
+
+Below are the key API endpoints with example requests and responses. You can use these to manually test the API or import them into a tool like Postman by constructing requests based on the examples.
+
+### Base URL
+`http://localhost:8080`
+
+### Authentication Endpoints (`/api/auth`)
+
+#### 1. Register a New User
+*   **Endpoint**: `POST /api/auth/register`
+*   **Description**: Registers a new user. An email verification link is sent to the provided email address. Initial credits (1000) are assigned upon successful email verification.
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "password": "securepassword123",
+        "bio": "Passionate learner and teacher.",
+        "profilePhotoUrl": null,
+        "gender": "Male",
+        "phoneNumber": "+1234567890"
+    }
+    ```
+*   **Success Response (200 OK)**:
+    ```json
+    "User registered successfully! Please check your email for verification."
+    ```
+*   **Error Response (409 Conflict - Duplicate Email)**:
+    ```json
+    {
+        "timestamp": "2025-08-21T12:34:56.789",
+        "status": 409,
+        "error": "Conflict",
+        "message": "Email is already taken!",
+        "path": "/api/auth/register"
+    }
+    ```
+
+#### 2. Verify User Email
+*   **Endpoint**: `GET /api/auth/verify?token={verificationToken}`
+*   **Description**: Verifies the user's email address using the token sent in the registration email. Activates the user's account and assigns initial credits.
+*   **Query Parameter**: `token` (string) - The verification token received in the email.
+*   **Success Response (200 OK)**:
+    ```json
+    "Email verified successfully! You can now log in."
+    ```
+*   **Error Response (404 Not Found - Invalid Token)**:
+    ```json
+    {
+        "timestamp": "2025-08-21T12:34:56.789",
+        "status": 404,
+        "error": "Not Found",
+        "message": "Invalid verification token.",
+        "path": "/api/auth/verify"
+    }
+    ```
+*   **Error Response (400 Bad Request - Expired Token)**:
+    ```json
+    {
+        "timestamp": "2025-08-21T12:34:56.789",
+        "status": 400,
+        "error": "Bad Request",
+        "message": "Verification token has expired. Please register again.",
+        "path": "/api/auth/verify"
+    }
+    ```
+
+#### 3. User Login
+*   **Endpoint**: `POST /api/auth/login`
+*   **Description**: Authenticates a user and returns an access token (short-lived) and a refresh token (long-lived).
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "email": "john.doe@example.com",
+        "password": "securepassword123"
+    }
+    ```
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "accessToken": "eyJ...",
+        "refreshToken": "eyJ..."
+    }
+    ```
+*   **Error Response (401 Unauthorized - Bad Credentials)**:
+    ```json
+    {
+        "timestamp": "2025-08-21T12:34:56.789",
+        "status": 401,
+        "error": "Unauthorized",
+        "message": "Bad credentials",
+        "path": "/api/auth/login"
+    }
+    ```
+
+#### 4. Refresh Access Token
+*   **Endpoint**: `POST /api/auth/refresh-token`
+*   **Description**: Obtains a new access token using a valid refresh token.
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "refreshToken": "eyJ..."
+    }
+    ```
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "accessToken": "eyJ...",
+        "refreshToken": "eyJ..."
+    }
+    ```
+
+#### 5. User Logout
+*   **Endpoint**: `POST /api/auth/logout`
+*   **Description**: Invalidates the current access token and revokes the refresh token, effectively logging the user out.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    "Logged out successfully."
+    ```
+
+### User Endpoints (`/api/users`)
+
+#### 1. Get User by ID
+*   **Endpoint**: `GET /api/users/{id}`
+*   **Description**: Retrieves user details by ID.
+*   **Path Parameter**: `id` (Long) - The ID of the user.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 1,
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "bio": "Passionate learner and teacher.",
+        "profilePhotoUrl": "http://localhost:8080/images/1_1678886400000_profile.jpg",
+        "gender": "Male",
+        "phoneNumber": "+1234567890",
+        "enabled": true,
+        "credits": 1000,
+        "roles": ["USER"],
+        "skillsOffered": [],
+        "skillsDesired": []
+    }
+    ```
+
+#### 2. Upload Profile Photo
+*   **Endpoint**: `POST /api/users/{userId}/profilePhoto`
+*   **Description**: Uploads a profile photo for the specified user.
+*   **Path Parameter**: `userId` (Long) - The ID of the user.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Request Body**: `multipart/form-data` with a file named `file`.
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 1,
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "profilePhotoUrl": "http://localhost:8080/images/1_1678886400000_new_profile.png",
+        "credits": 1000
+        // ... other user details
+    }
+    ```
+
+### Skill Endpoints (`/api/skills`)
+
+#### 1. Get Verified Skills (Paginated)
+*   **Endpoint**: `GET /api/skills/verified`
+*   **Description**: Retrieves a paginated list of skills that have been verified by an admin.
+*   **Query Parameters**:
+    *   `page` (int, optional, default: 0): The page number to retrieve (0-indexed).
+    *   `size` (int, optional, default: 10): The number of skills per page.
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "content": [
+            {
+                "id": 101,
+                "name": "Advanced Java Programming",
+                "verifiedByAdmin": true,
+                "creditCost": 50,
+                "submittedBy": {
+                    "id": 1,
+                    "name": "John Doe",
+                    "email": "john.doe@example.com"
+                }
+            },
+            {
+                "id": 102,
+                "name": "Introduction to Spring Boot",
+                "verifiedByAdmin": true,
+                "creditCost": 40,
+                "submittedBy": {
+                    "id": 2,
+                    "name": "Jane Smith",
+                    "email": "jane.smith@example.com"
+                }
+            }
+        ],
+        "pageable": {
+            "pageNumber": 0,
+            "pageSize": 10,
+            "sort": {
+                "empty": true,
+                "sorted": false,
+                "unsorted": true
+            },
+            "offset": 0,
+            "paged": true,
+            "unpaged": false
+        },
+        "last": false,
+        "totalPages": 5,
+        "totalElements": 48,
+        "size": 10,
+        "number": 0,
+        "sort": {
+            "empty": true,
+            "sorted": false,
+            "unsorted": true
+        },
+        "first": true,
+        "numberOfElements": 10,
+        "empty": false
+    }
+    ```
+
+#### 2. Submit a Skill for Verification
+*   **Endpoint**: `POST /api/users/{userId}/skills/submit`
+*   **Description**: Allows a user to submit a new skill they want to teach for admin verification.
+*   **Path Parameter**: `userId` (Long) - The ID of the user submitting the skill.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "name": "New Skill Name",
+        "creditCost": 30
+    }
+    ```
+*   **Success Response (201 Created)**:
+    ```json
+    {
+        "id": 1,
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "skillsOffered": [
+            {
+                "id": 201,
+                "name": "New Skill Name",
+                "verifiedByAdmin": false,
+                "creditCost": 30
+            }
+        ]
+        // ... other user details
+    }
+    ```
+
+#### 3. Set Credit Cost for Own Offered Skill
+*   **Endpoint**: `PUT /api/users/{userId}/skills/{skillId}/creditCost`
+*   **Description**: Allows a user to set the credit cost for a skill they offer.
+*   **Path Parameters**:
+    *   `userId` (Long) - The ID of the user.
+    *   `skillId` (Long) - The ID of the skill.
+*   **Query Parameter**: `creditCost` (int) - The new credit cost for the skill.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 201,
+        "name": "New Skill Name",
+        "verifiedByAdmin": false,
+        "creditCost": 50
+    }
+    ```
+
+### Skill Swap Request Endpoints (`/api/skillswaprequests`)
+
+#### 1. Create a New Skill Swap Request
+*   **Endpoint**: `POST /api/skillswaprequests`
+*   **Description**: Initiates a new skill swap request between a requester and a responder for a specific skill.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "requesterId": 1, 
+        "responderId": 2, 
+        "skillRequestedId": 101, 
+        "skillOffered": null 
+    }
+    ```
+*   **Success Response (201 Created)**:
+    ```json
+    {
+        "id": 1,
+        "requester": {"id": 1, "name": "John Doe"},
+        "responder": {"id": 2, "name": "Jane Smith"},
+        "skillRequested": {"id": 101, "name": "Advanced Java Programming"},
+        "skillOffered": null,
+        "status": "PENDING",
+        "createdAt": "2025-08-21T12:34:56.789+00:00",
+        "updatedAt": "2025-08-21T12:34:56.789+00:00"
+    }
+    ```
+
+#### 2. Teacher Confirms Completion
+*   **Endpoint**: `PUT /api/skillswaprequests/{id}/confirmCompletion/teacher/{teacherId}`
+*   **Description**: Endpoint for the teacher to confirm the completion of a learning session. Moves the request to `PENDING_LEARNER_CONFIRMATION` status.
+*   **Path Parameters**:
+    *   `id` (Long) - The ID of the skill swap request.
+    *   `teacherId` (Long) - The ID of the teacher confirming.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 1,
+        "status": "PENDING_LEARNER_CONFIRMATION"
+        // ... other request details
+    }
+    ```
+
+#### 3. Learner Confirms Completion
+*   **Endpoint**: `PUT /api/skillswaprequests/{id}/confirmCompletion/learner/{learnerId}`
+*   **Description**: Endpoint for the learner to confirm the completion of a learning session. If the teacher has also confirmed, credits are transferred.
+*   **Path Parameters**:
+    *   `id` (Long) - The ID of the skill swap request.
+    *   `learnerId` (Long) - The ID of the learner confirming.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 1,
+        "status": "COMPLETED_CONFIRMED"
+        // ... other request details
+    }
+    ```
+
+#### 4. Refund a Skill Swap Request
+*   **Endpoint**: `PUT /api/skillswaprequests/{id}/refund`
+*   **Description**: Initiates a refund for a skill swap request. Credits are returned to the learner from escrow and platform.
+*   **Path Parameter**: `id` (Long) - The ID of the skill swap request to refund.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (204 No Content)**:
+    ```
+    (No content)
+    ```
+
+### Learning Endpoints (`/api/learn`)
+
+#### 1. Initiate a Learning Session Request
+*   **Endpoint**: `POST /api/learn/{learnerId}/skill/{skillId}`
+*   **Description**: Initiates a request for a learner to learn a specific skill from its teacher. This triggers the escrow process.
+*   **Path Parameters**:
+    *   `learnerId` (Long) - The ID of the learner.
+    *   `skillId` (Long) - The ID of the skill to learn.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    "Learning request initiated. Waiting for teacher confirmation. Email sent to teacher."
+    ```
+
+### Review Endpoints (`/api/reviews`)
+
+#### 1. Submit a Review
+*   **Endpoint**: `POST /api/reviews`
+*   **Description**: Submits a review for a completed learning session.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "reviewerId": 1, 
+        "reviewedUserId": 2, 
+        "reviewedSkillId": 101, 
+        "rating": 5, 
+        "comment": "Great teacher, very clear explanations!"
+    }
+    ```
+*   **Success Response (201 Created)**:
+    ```json
+    {
+        "id": 1,
+        "reviewer": {"id": 1, "name": "John Doe"},
+        "reviewedUser": {"id": 2, "name": "Jane Smith"},
+        "reviewedSkill": {"id": 101, "name": "Advanced Java Programming"},
+        "rating": 5,
+        "comment": "Great teacher, very clear explanations!",
+        "createdAt": "2025-08-21T12:34:56.789+00:00"
+    }
+    ```
+
+#### 2. Get Reviews by Reviewed User
+*   **Endpoint**: `GET /api/reviews/user/{reviewedUserId}`
+*   **Description**: Retrieves all reviews for a specific user.
+*   **Path Parameter**: `reviewedUserId` (Long) - The ID of the user whose reviews are to be retrieved.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Success Response (200 OK)**:
+    ```json
+    [
+        {
+            "id": 1,
+            "reviewer": {"id": 1, "name": "John Doe"},
+            "reviewedUser": {"id": 2, "name": "Jane Smith"},
+            "reviewedSkill": {"id": 101, "name": "Advanced Java Programming"},
+            "rating": 5,
+            "comment": "Great teacher, very clear explanations!",
+            "createdAt": "2025-08-21T12:34:56.789+00:00"
+        }
+    ]
+    ```
+
+### Payment Endpoints (`/api/payment`)
+
+#### 1. Create Razorpay Order
+*   **Endpoint**: `POST /api/payment/createOrder`
+*   **Description**: Creates a new Razorpay order for a credit purchase. Returns the order ID.
+*   **Headers**: `Authorization: Bearer <accessToken>`
+*   **Request Body (JSON)**:
+    ```json
+    {
+        "amount": 100.00, 
+        "currency": "INR"
+    }
+    ```
+*   **Success Response (200 OK)**:
+    ```json
+    "order_xxxxxxxxxxxxxx"
+    ```
+
+#### 2. Simulate Payment Confirmation Webhook
+*   **Endpoint**: `POST /api/payment/webhook/paymentConfirmed`
+*   **Description**: Simulates a webhook call from the payment gateway to confirm a payment. Updates the user's credit balance.
+*   **Query Parameters**:
+    *   `purchaseId` (Long) - The ID of the credit purchase record in your system.
+    *   `transactionId` (String) - The transaction ID from the payment gateway.
+*   **Success Response (200 OK)**:
+    ```json
+    "Payment confirmed and credits added."
+    ```
+
+### Admin Endpoints (`/api/admin`)
+
+#### 1. Get All Users
+*   **Endpoint**: `GET /api/admin/users`
+*   **Description**: Retrieves a list of all users in the system.
+*   **Headers**: `Authorization: Bearer <accessToken>` (Must be an ADMIN token)
+*   **Success Response (200 OK)**:
+    ```json
+    [
+        {
+            "id": 1,
+            "name": "Admin User",
+            "email": "admin@skillswap.com",
+            "roles": ["ADMIN"]
+            // ... other user details
+        },
+        {
+            "id": 2,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "roles": ["USER"],
+            "credits": 1000
+            // ... other user details
+        }
+    ]
+    ```
+
+#### 2. Suspend/Enable a User
+*   **Endpoint**: `PUT /api/admin/users/{id}/status`
+*   **Description**: Toggles the enabled status of a user (suspends or enables).
+*   **Path Parameter**: `id` (Long) - The ID of the user to update.
+*   **Query Parameter**: `enabled` (boolean) - `true` to enable, `false` to suspend.
+*   **Headers**: `Authorization: Bearer <accessToken>` (Must be an ADMIN token)
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 2,
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "enabled": false 
+        // ... other user details
+    }
+    ```
+
+#### 3. Verify/Unverify a Skill
+*   **Endpoint**: `PUT /api/admin/skills/{id}/verify`
+*   **Description**: Sets the verification status of a skill.
+*   **Path Parameter**: `id` (Long) - The ID of the skill to update.
+*   **Query Parameter**: `verified` (boolean) - `true` to verify, `false` to unverify.
+*   **Headers**: `Authorization: Bearer <accessToken>` (Must be an ADMIN token)
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 201,
+        "name": "New Skill Name",
+        "verifiedByAdmin": true,
+        "creditCost": 30
+    }
+    ```
+
+#### 4. Set Credit Cost for Any Skill
+*   **Endpoint**: `PUT /api/admin/skills/{id}/creditCost`
+*   **Description**: Sets the credit cost for any skill in the system.
+*   **Path Parameter**: `id` (Long) - The ID of the skill to update.
+*   **Query Parameter**: `creditCost` (int) - The new credit cost.
+*   **Headers**: `Authorization: Bearer <accessToken>` (Must be an ADMIN token)
+*   **Success Response (200 OK)**:
+    ```json
+    {
+        "id": 201,
+        "name": "New Skill Name",
+        "verifiedByAdmin": true,
+        "creditCost": 60
+    }
+    ```
+
+---

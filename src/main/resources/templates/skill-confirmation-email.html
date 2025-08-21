@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Skill Learning Request Accepted</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+</head>
+<body>
+    <p>Dear <span th:text="${studentName}"></span>,</p>
+    <p>Good news! Your request to learn <strong><span th:text="${courseTitle}"></span></strong> has been accepted by <span th:text="${teacherName}"></span>.</p>
+    <p><strong>Teacher's Contact Email:</strong> <span th:text="${teacherEmail}"></span></p>
+    <p>Please contact your teacher to schedule your learning session.</p>
+    <p>Regards,<br/>The Skill Swap Team</p>
+</body>
+</html>
